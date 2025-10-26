@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: travllr
+    runtime: node
+    region: oregon
+    plan: free
+    buildCommand: rm -rf node_modules package-lock.json && npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/destinations
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 20
+    autoDeploy: true

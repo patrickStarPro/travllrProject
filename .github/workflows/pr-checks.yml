@@ -1,0 +1,60 @@
+name: Pull Request Checks
+
+on:
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  pr-checks:
+    name: PR Quality Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run type check
+        run: npx tsc --noEmit
+
+      - name: Check for build errors
+        run: npm run build
+
+      - name: Check for security vulnerabilities
+        run: npm audit --audit-level=high
+
+      - name: Validate package.json
+        run: npx package-json-validator package.json
+
+      - name: Check for unused dependencies
+        run: npx depcheck || echo "Some unused dependencies found"
+
+      - name: PR Size Check
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number,
+            });
+
+            const additions = pr.additions;
+            const deletions = pr.deletions;
+            const changes = additions + deletions;
+
+            if (changes > 500) {
+              core.setFailed(`PR is too large (${changes} lines). Consider breaking it into smaller PRs.`);
+            } else {
+              console.log(`PR size is acceptable: ${changes} lines changed.`);
+            }
